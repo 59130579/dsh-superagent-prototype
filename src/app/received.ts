@@ -41,5 +41,6 @@ export function queueReceived(host: ReceivedHost, trigger: Trigger, result: Rece
     : owners.length ? '收到你的补充或追问。已记入当前任务，接下来会结合这条消息继续处理。'
     : '收到。我会先核对这条消息的上下文，再给出处理计划或答复。'
   host.outbox.send({ id: key('received', trigger.id), channel: trigger.channel, text, kind: 'received',
+    ...!settings.paused && !owners.length ? { reaction: 'OnIt' as const } : {},
     ...ticket ? { ticketId: ticket.id } : {} })
 }

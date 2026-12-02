@@ -69,6 +69,23 @@ describe('Channels', () => {
   const commands = () => new Commands(() => deployment, {}, new AbortController().signal)
   const feishu = { ...reply, channel: feishuChannel('oc_1', 'om_1') }
   const lark = (code: number, message: string) => commandError({ stderr: JSON.stringify({ error: { code, message } }), code: 1 })
+  it('uses only an OnIt reaction for a generic transport receipt', async () => {
+    const value = commands()
+    const run = vi.spyOn(value, 'run').mockResolvedValue('{"ok":true,"data":{}}')
+    await send(value, { ...feishu, kind: 'received', reaction: 'OnIt' })
+    expect(run.mock.calls[0]![1]).toEqual(expect.arrayContaining(['im', 'reactions', 'create', '--as', 'bot']))
+    expect(run.mock.calls[0]![1]).not.toContain('+messages-reply')
+    const args = run.mock.calls[0]![1]
+    expect(JSON.parse(args[args.indexOf('--data') + 1]!)).toEqual({ reaction_type: { emoji_type: 'OnIt' } })
+  })
+  it('retries failed reactions without falling back to generic text, and drops recalled targets', async () => {
+    const value = commands()
+    const run = vi.spyOn(value, 'run').mockRejectedValueOnce(lark(99991400, 'rate limited'))
+    await expect(send(value, { ...feishu, kind: 'received', reaction: 'OnIt' })).rejects.toThrow('rate limited')
+    expect(run).toHaveBeenCalledTimes(1)
+    run.mockRejectedValueOnce(lark(230011, 'The message is recalled'))
+    expect(await send(value, { ...feishu, kind: 'received', reaction: 'OnIt' })).toBe('gone')
+  })
   it('drop a Feishu reply to a recalled message or one Feishu no longer finds, and say how to add the bot to a chat', async () => {
     const value = commands()
     const run = vi.spyOn(value, 'run')

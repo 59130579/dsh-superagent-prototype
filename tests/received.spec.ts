@@ -22,7 +22,7 @@ it('replies on receipt before an assessment or worker responds, without acceptin
   const trigger = fresh('received', '帮我查一下原因')
   h.runtime.receive(trigger)
   await h.runtime.sendReplies()
-  expect(receipt(trigger.id)).toMatchObject({ status: 'sent', kind: 'received', channel: trigger.channel })
+  expect(receipt(trigger.id)).toMatchObject({ status: 'sent', kind: 'received', reaction: 'OnIt', channel: trigger.channel })
   expect(receipt(trigger.id)?.text).toContain('先核对')
   expect(h.runtime.store.tickets.open()).toHaveLength(0)
   expect(h.runtime.store.triggers.disposition(trigger.id)?.acked).toBeUndefined()
@@ -38,6 +38,7 @@ it('acknowledges every follow-up while its worker is busy, keeping it on the sam
     await h.runtime.sendReplies()
     expect(receipt(trigger.id)).toMatchObject({ status: 'sent', ticketId: ticket.id })
     expect(receipt(trigger.id)?.text).toContain('当前任务')
+    expect(receipt(trigger.id)?.reaction).toBeUndefined()
     expect(h.runtime.store.triggers.disposition(trigger.id)?.fanout).toEqual([ticket.id])
   }
 })
@@ -50,6 +51,7 @@ it('sends a receipt while processing is paused and says the request is saved', a
   await h.runtime.sendReplies()
   expect(receipt(trigger.id)).toMatchObject({ status: 'sent' })
   expect(receipt(trigger.id)?.text).toContain('暂停')
+  expect(receipt(trigger.id)?.reaction).toBeUndefined()
   expect(h.runtime.store.tickets.open()).toHaveLength(0)
 })
 
@@ -111,13 +113,13 @@ it('keeps matching review requests and all their thread follow-ups silent', asyn
   expect(receipt(followup.id)).toBeUndefined()
 })
 
-it('retries a failed receipt using one idempotency key', async () => {
+it('retries a failed reaction on the same original message', async () => {
   enable()
   const lark = vi.mocked(Commands.prototype.lark)
   const normal = lark.getMockImplementation()!
   let failed = false
   lark.mockImplementation(async function (this: Commands, args) {
-    if (!failed && args.includes('--idempotency-key')) { failed = true; throw commandError({ stderr: 'temporary network failure', code: 1 }) }
+    if (!failed && args[1] === 'reactions') { failed = true; throw commandError({ stderr: 'temporary network failure', code: 1 }) }
     return normal.call(this, args)
   })
   const trigger = fresh('retry', '收到没')
@@ -130,9 +132,11 @@ it('retries a failed receipt using one idempotency key', async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 5000 })
   try { await h.runtime.pump(); await h.runtime.sendReplies() } finally { vi.useRealTimers() }
   expect(receipt(trigger.id)?.status).toBe('sent')
-  const keys = lark.mock.calls.filter(([args]) => args.includes('--idempotency-key'))
-    .map(([args]) => args[args.indexOf('--idempotency-key') + 1])
-  expect(keys.filter(id => id === key('received', trigger.id))).toHaveLength(2)
+  const reactions = lark.mock.calls.filter(([args]) => args[1] === 'reactions')
+  expect(reactions).toHaveLength(2)
+  expect(reactions.map(([args]) => JSON.parse(args[args.indexOf('--params') + 1]!))).toEqual([
+    { message_id: 'om_retry' }, { message_id: 'om_retry' },
+  ])
 })
 
 it('sends a follow-up receipt while an earlier ordinary reply is still in flight', async () => {

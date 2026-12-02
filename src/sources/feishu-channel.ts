@@ -15,12 +15,14 @@ export const feishuChatLink = (brand: 'feishu' | 'lark', chatId: string): string
  */
 const gone = (error: unknown): boolean => error instanceof CliError && error.code !== undefined && (error.code === 230011
   || /withdrawn/i.test(error.message) || (Math.floor(error.code / 100) === 2300 && /not found/i.test(error.message)))
-/** Replies in the topic of the target message; Feishu keeps at most one reply per idempotency key (the outgoing message's `message.id`). */
+/** 通用回执在原消息上添加 OnIt，飞书按机器人和表情去重；文字答复在原话题发送并按消息 ID 去重。 */
 export async function sendFeishu(host: Pick<SourceContext, 'commands'>, message: OutboundMessage): Promise<'sent' | 'gone'> {
   const messageId = message.channel.address.messageId
   if (!messageId) throw new Error('Missing Feishu reply target')
-  const text = checkedImText(message.text)
-  const reply = ['im', '+messages-reply', '--message-id', messageId, '--markdown', text, '--reply-in-thread', '--idempotency-key', message.id]
+  const reply = message.kind === 'received' && message.reaction
+    ? ['im', 'reactions', 'create', '--params', JSON.stringify({ message_id: messageId }),
+      '--data', JSON.stringify({ reaction_type: { emoji_type: message.reaction } })]
+    : ['im', '+messages-reply', '--message-id', messageId, '--markdown', checkedImText(message.text), '--reply-in-thread', '--idempotency-key', message.id]
   try { await host.commands.lark(reply) }
   catch (error) {
     if (gone(error)) return 'gone'

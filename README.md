@@ -10,7 +10,7 @@ It is also a way of working with an agent: **take as little human attention as p
 
 Feishu direct messages keep separate topics isolated: a new top-level request starts its own Thread, and replies stay with that topic. Worker answers are delivered to the reported question even when the router requests a result. Upgrades split previously merged direct-chat Threads without replaying old work; back up the database before upgrading, as [006 Deployment](docs/006-deployment.md) describes.
 
-飞书来源的 `receiptReplies` 可启用收到即回复：名单内用户的私聊、@ 和当前任务的追问入库后，在原话题确认收到并说明下一步，不等待模型，也不代表已接受任务。接收回执独立于普通答复发送，处理暂停时会说明消息已保存；具体处理计划和结果仍由智能体给出。消息 ID 保证去重，失败会重试，超过 `receiptMaxAgeSeconds`（默认 300 秒）的历史消息不补发。`receiptSilence` 按启用的策略规则 ID 和请求正则表达式保留静默，并覆盖该规则工单所在话题的追问。默认关闭，不增加提示词或模型工具调用。
+飞书来源的 `receiptReplies` 可启用收到即确认：名单内用户的新私聊或 @ 请求入库后，在原消息上添加 `OnIt` 表情，通用确认不发文字；当前任务的追问和暂停状态仍以文字反馈。不等待模型，也不代表已接受任务。接收回执独立于普通答复发送；具体处理计划和结果仍由智能体给出。消息 ID 和飞书的机器人表情记录保证去重，失败重试而不回退为通用文字，超过 `receiptMaxAgeSeconds`（默认 300 秒）的历史消息不补发。`receiptSilence` 按启用的策略规则 ID 和请求正则表达式保留静默，并覆盖该规则工单所在话题的追问。默认关闭，不增加提示词或模型工具调用。
 
 ## Setup
 
