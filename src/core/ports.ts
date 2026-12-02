@@ -69,7 +69,10 @@ export interface Executor {
 }
 
 /** A message for a Channel; `ticketId` names the Ticket it is for, when there is one. */
-export interface OutboundMessage { id: string; channel: ChannelRef; text: string; kind: 'acknowledgement' | 'reply' | 'notice'; ticketId?: string }
+export interface OutboundMessage { id: string; channel: ChannelRef; text: string; kind: 'received' | 'acknowledgement' | 'reply' | 'notice'; ticketId?: string
+  /** 通用接收回执在原飞书消息上用表情确认，具体信息仍发文字。 */
+  reaction?: 'OnIt'
+}
 /** A queued message waits (`pending`), went out (`sent`), or was dropped because its conversation can never receive it (`dropped`). */
 export type ReplyStatus = 'pending' | 'sent' | 'dropped'
 /** The messages queued for Channels; the Engine queues them inside its commands, and a sender delivers them later. */
